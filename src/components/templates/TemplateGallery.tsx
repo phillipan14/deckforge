@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Plus, Layers } from 'lucide-react';
+import { Plus, Layers, Star } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { templates, type TemplateDefinition } from '@/lib/templates';
+import { sampleDecks } from '@/lib/samples';
 import { themes } from '@/lib/themes/presets';
 import type { Presentation } from '@/types/presentation';
 
@@ -55,9 +56,11 @@ function ThemeColorStrip({ themeId }: { themeId: string }) {
 function TemplateCard({
   template,
   onClick,
+  featured,
 }: {
   template: TemplateDefinition;
   onClick: () => void;
+  featured?: boolean;
 }) {
   return (
     <button
@@ -78,12 +81,18 @@ function TemplateCard({
         <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed line-clamp-2">
           {template.description}
         </p>
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2 flex items-center gap-1.5">
           <span
             className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${categoryPillColors[template.category]}`}
           >
             {template.category}
           </span>
+          {featured && (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-300">
+              <Star className="h-2.5 w-2.5" />
+              Featured
+            </span>
+          )}
         </div>
       </div>
     </button>
@@ -107,15 +116,29 @@ function BlankCard({ onClick }: { onClick: () => void }) {
   );
 }
 
+// Convert SampleDeck to TemplateDefinition shape for the gallery
+const sampleTemplates: (TemplateDefinition & { _featured: true })[] = sampleDecks.map((deck) => ({
+  name: deck.name,
+  description: deck.description,
+  category: deck.category,
+  themeId: deck.themeId,
+  slideCount: deck.slideCount,
+  slides: deck.slides,
+  _featured: true as const,
+}));
+
+// Combine: featured samples first, then regular templates
+const allItems = [...sampleTemplates, ...templates.map((t) => ({ ...t, _featured: false as const }))];
+
 export default function TemplateGallery({
   onSelect,
   onCreateBlank,
 }: TemplateGalleryProps) {
   const [activeTab, setActiveTab] = useState<Category>('all');
 
-  const filteredTemplates = useMemo(() => {
-    if (activeTab === 'all') return templates;
-    return templates.filter((t) => t.category === activeTab);
+  const filteredItems = useMemo(() => {
+    if (activeTab === 'all') return allItems;
+    return allItems.filter((t) => t.category === activeTab);
   }, [activeTab]);
 
   return (
@@ -137,11 +160,12 @@ export default function TemplateGallery({
             <ScrollArea className="max-h-[60vh]">
               <div className="grid grid-cols-2 gap-5 pb-4 sm:grid-cols-3">
                 <BlankCard onClick={onCreateBlank} />
-                {filteredTemplates.map((template) => (
+                {filteredItems.map((item) => (
                   <TemplateCard
-                    key={template.name}
-                    template={template}
-                    onClick={() => onSelect(template as unknown as Presentation)}
+                    key={item.name}
+                    template={item}
+                    featured={item._featured}
+                    onClick={() => onSelect(item as unknown as Presentation)}
                   />
                 ))}
               </div>
